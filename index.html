@@ -1,203 +1,683 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
       <meta charset="UTF-8">
-      
+      <meta name="viewport" content="width=device-width, initial-scale=1">
       <title id="title">Home - Dunkin's Games</title>
       <link rel="shortcut icon" type="image/png" href="images/favicon.png">
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap">
       <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
       <script src="coi-serviceworker.js"></script>
   </head>
   <style>
-    .Fantasy {
-      font-family: "Fantasy", Helvetica, sans-serif;
-      color: rgb(255, 255, 255);
-      -webkit-text-stroke-width: 1px;
-      -webkit-text-stroke-color: rgb(0, 0, 0);
+    :root {
+      --bg: #0b1512;
+      --panel: rgba(14, 26, 22, 0.78);
+      --panel-solid: #12201b;
+      --panel-2: rgba(255, 255, 255, 0.05);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #e9f5ef;
+      --muted: #9db8ab;
+      --accent: #3ddc97;
+      --accent-rgb: 61, 220, 151;
+      --accent-ink: #062016;
+      --bg-hue: 0deg;
+      --danger: #ff6b7a;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --font-display: "Fredoka", "Trebuchet MS", Helvetica, sans-serif;
+      --font-body: "Nunito", "Segoe UI", Helvetica, Arial, sans-serif;
     }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: var(--font-body);
+      background-color: var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+    /* Background image lives on its own layer so it can be hue-shifted to match the chosen color */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-image: url("images/background.png");
+      background-size: 1024px;
+      filter: hue-rotate(var(--bg-hue));
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background: linear-gradient(180deg, rgba(6, 14, 11, 0.55) 0%, rgba(6, 14, 11, 0.82) 60%, rgba(6, 14, 11, 0.92) 100%);
+    }
+    a { color: inherit; }
+    button { font-family: inherit; }
+    ::-webkit-scrollbar { width: 10px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    /* ---------- Header ---------- */
+    #MainText {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(8, 18, 14, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 26px;
+      letter-spacing: 0.3px;
+    }
+    .brand img { width: 36px; height: 36px; border-radius: 9px; }
+    .brand span { background: linear-gradient(90deg, #ffffff, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    #subTEXT {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 600;
+    }
+    #subTEXT:empty { display: none; }
+    .header-spacer { flex: 1; }
+    .header-hint { color: var(--muted); font-size: 13px; }
+    .header-hint kbd, .menu-hint kbd {
+      font-family: inherit;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1px 7px;
+    }
+
+    /* ---------- Buttons & inputs ---------- */
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 18px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background .15s, border-color .15s, transform .15s;
+    }
+    .icon-btn:hover { background: rgba(var(--accent-rgb), 0.15); border-color: var(--accent); }
+    .icon-btn img { width: 22px; height: 22px; filter: invert(1); }
+    .color-btn { position: relative; overflow: hidden; color: var(--accent); }
+    .color-btn input[type="color"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      border: none;
+      padding: 0;
+    }
+    .theme-row { display: flex; align-items: center; gap: 10px; padding: 4px 12px; }
+    .theme-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      padding: 0;
+      transition: transform .12s;
+    }
+    .theme-swatch:hover { transform: scale(1.15); }
+    .icon-btn img[src*="favorited"] { filter: none; width: 26px; height: 26px; }
+    .Button, .Button-Broken {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 15px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 16px;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--panel-2);
+      transition: background .15s, border-color .15s, color .15s, transform .15s;
+    }
+    .Button:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .Button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .Button.primary:hover { filter: brightness(1.12); }
+    .Button-Broken:hover { background: rgba(255, 107, 122, 0.18); border-color: var(--danger); color: #ffd3d8; }
+    .Button i, .Button-Broken i { margin-right: 6px; }
+    .field {
+      position: relative;
+      width: 100%;
+    }
+    .field i {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    #searchBox, #listSort, #listFilter {
+      width: 100%;
+      font-family: var(--font-body);
+      font-size: 15px;
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 12px 11px 38px;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    #listSort, #listFilter { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 32px; }
+    #listSort option, #listFilter option { background: var(--panel-solid); color: var(--text); }
+    .field.select::after {
+      content: "\f107";
+      font-family: FontAwesome;
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    #searchBox:focus, #listSort:focus, #listFilter:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.2); }
+    #searchBox::placeholder { color: var(--muted); }
+
+    /* ---------- Home layout ---------- */
+    main.page {
+      flex: 1;
+      width: 100%;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+    }
+    .home-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 24px;
+      align-items: start;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .section-title {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 20px;
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-title i { color: var(--accent); }
+    #ChartBody { padding: 20px; }
     .grid-container {
       display: grid;
-      grid-template-columns: repeat(4, 150px);
-      padding: 20px;
-      column-gap: 25px;
-      row-gap: 35px;
-      justify-content: center;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 16px;
     }
-    .grid-item {
-      font-family: "Fantasy", Helvetica, sans-serif;
-      font-size: 20px;
-      background-color: darkgray;
-      color: white;
+    .game-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform .18s, border-color .18s, box-shadow .18s, background .18s;
     }
-    .grid-item:hover {
-      background-color: #7acca2;
-      transition: .2s all;
+    .game-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      background: #000;
     }
-    .grid-item-broken {
-      font-family: "Fantasy", Helvetica, sans-serif;
-      font-size: 20px;
-      background-color: gray;
-      color: white;
+    .game-card .game-name {
+      padding: 10px 12px;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 15px;
+      line-height: 1.25;
+      text-align: center;
     }
-    .grid-item-broken:hover {
-      background-color: #cc7a7e;
-      transition: .2s all;
+    .game-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.1);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent);
+    }
+    .game-card.broken { cursor: not-allowed; }
+    .game-card.broken img { filter: grayscale(1) brightness(0.55); }
+    .game-card.broken .game-name { color: var(--muted); }
+    .game-card.broken:hover { border-color: var(--danger); background: rgba(255, 107, 122, 0.08); box-shadow: none; transform: none; }
+    .badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #2a0007;
+    }
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: var(--muted);
+      padding: 50px 10px;
+      font-size: 17px;
+    }
+    .empty-state i { display: block; font-size: 36px; margin-bottom: 10px; color: var(--accent); }
+
+    #MiscBody {
+      position: sticky;
+      top: 86px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .controls { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+    .controls .row { display: flex; gap: 10px; }
+    .controls .row .Button, .controls .row .Button-Broken { flex: 1; }
+    .favorites { padding: 18px; }
+    #FavoritesBody {
+      max-height: 420px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+    .fav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      font-family: var(--font-display);
+      font-weight: 600;
+      transition: border-color .15s, background .15s;
+    }
+    .fav-item img { width: 52px; height: 52px; border-radius: 8px; flex-shrink: 0; }
+    .fav-item:hover { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.1); }
+    .fav-item.broken { cursor: not-allowed; color: var(--muted); }
+    .fav-item.broken img { filter: grayscale(1) brightness(0.55); }
+    .fav-empty { color: var(--muted); text-align: center; padding: 20px 6px; font-size: 14px; }
+    .fav-empty i { display: block; font-size: 26px; margin-bottom: 8px; color: #ffd166; }
+
+    /* ---------- Game page ---------- */
+    #GameWindow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+    #GameWindow > #GameElement {
+      display: block;
+      max-width: 100%;
+      background: #000;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: var(--radius) var(--radius) 0 0;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    #GameWindow > img#GameElement { object-fit: contain; background: var(--panel); }
+    .game-bar, .game-info { max-width: 100%; }
+    .game-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px 12px 20px;
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      border-radius: 0 0 var(--radius) var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .game-bar h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 24px;
+    }
+    .game-bar .actions { display: flex; gap: 8px; }
+    .game-info {
+      margin-top: 20px;
+      padding: 20px 22px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .game-info h2 {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 18px;
+      color: var(--accent);
+    }
+    .game-info p { margin: 0 0 18px; line-height: 1.6; color: #cfe3d9; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag {
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(var(--accent-rgb), 0.4);
+      background: rgba(var(--accent-rgb), 0.1);
+      color: var(--accent);
+      cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .tag:hover { background: var(--accent); color: var(--accent-ink); }
+    .broken-msg {
+      width: 500px;
+      max-width: 100%;
+      padding: 16px 20px;
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: 22px;
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      border-top: none;
     }
     .daTbl {
-      font-family: "Fantasy", Helvetica, sans-serif;
-      background-color: #cccccc;
-      border: 3px solid black;
-      padding: 10px;
-      border-spacing: 20px;
+      margin-top: 20px;
+      max-width: 500px;
+      text-align: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
     }
-    .Button {
-      font-family: "Fantasy", Helvetica, sans-serif;
-      background-color: #cccccc;
+    .daTbl th { font-family: var(--font-display); color: var(--danger); padding-bottom: 8px; }
+    .daTbl td { color: #cfe3d9; line-height: 1.5; }
+
+    /* ---------- Footer ---------- */
+    #Footer {
+      border-top: 1px solid var(--border);
+      background: rgba(8, 18, 14, 0.7);
+      padding: 20px;
+      text-align: center;
     }
-    .Button:hover {
-      font-family: "Fantasy", Helvetica, sans-serif;
-      background-color: #7acca2;
-      transition: .2s all;
+    #Footer a { color: var(--muted); font-size: 13px; text-decoration: none; }
+    #Footer a:hover { color: var(--accent); text-decoration: underline; }
+    #Footer .Button { margin: 14px auto 0; }
+
+    /* ---------- Side menu ---------- */
+    #OverlayBody { position: fixed; z-index: -1; }
+    #OverlayBackground {
+      position: fixed;
+      z-index: -1;
+      inset: 0;
+      background-color: #000;
+      opacity: 0;
     }
-    .Button-Broken {
-      font-family: "Fantasy", Helvetica, sans-serif;
-      background-color: #8f8d8d;
+    #OverlayMainMenu {
+      position: fixed;
+      z-index: -1;
+      top: 0;
+      left: -500px;
+      width: min(360px, 88vw);
+      height: 100%;
+      overflow-y: auto;
+      opacity: 0;
+      background: rgba(10, 22, 17, 0.97);
+      border-right: 1px solid var(--border);
+      box-shadow: 10px 0 40px rgba(0, 0, 0, 0.5);
+      padding: 20px;
     }
-    .Button-Broken:hover {
-      font-family: "Fantasy", Helvetica, sans-serif;
-      background-color: #cc7a7e;
-      transition: .2s all;
+    .menu-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
     }
-    .menuButton:hover {
-      color: #e6fff2;
-      transition: .2s all;
+    .menu-head h2 { margin: 0; font-family: var(--font-display); font-size: 24px; }
+    .menu-hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+    .menu-section { margin-top: 18px; }
+    .menu-section h3 {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--muted);
     }
-    .fullscreenButton:hover{
-      background-color: #7acca2;
-      transition: .2s all;
+    .menu-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      font-family: var(--font-display);
+      font-weight: 500;
+      font-size: 16px;
+      color: var(--text);
+      background: transparent;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 12px;
+      cursor: pointer;
+      transition: background .12s, color .12s;
     }
-    .keepAnim{
-      animation-duration: 0.15s;
-      animation-timing-function: linear;
+    .menu-btn i { width: 18px; color: var(--accent); }
+    .menu-btn:hover { background: rgba(var(--accent-rgb), 0.14); color: #fff; }
+    .menu-btn.broken { color: #6f8a7e; cursor: not-allowed; }
+    .menu-btn.broken:hover { background: rgba(255, 107, 122, 0.1); }
+    .keepAnim {
+      animation-duration: 0.18s;
+      animation-timing-function: ease-out;
       animation-fill-mode: forwards;
     }
-    @keyframes closeMenuBackground {
-      100%  {
-        opacity: 0;
-      }
+    @keyframes closeMenuBackground { 100% { opacity: 0; } }
+    @keyframes openMenuBackground { 100% { opacity: 0.55; } }
+    @keyframes closeMainMenu { 100% { left: -500px; opacity: 0; } }
+    @keyframes openMainMenu { 100% { left: 0px; opacity: 1; } }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 960px) {
+      .home-layout { grid-template-columns: 1fr; }
+      #MiscBody { position: static; order: -1; }
+      #FavoritesBody { max-height: 260px; }
+      .header-hint { display: none; }
     }
-    @keyframes openMenuBackground {
-      100% {
-        opacity: 0.5;
-      }
-    }
-    @keyframes closeMainMenu {
-      100% {
-        left: -500px;
-        opacity: 0;
-      }
-    }
-    @keyframes openMainMenu {
-      100% {
-        left: 0px;
-        opacity: 1;
-      }
+    @media (max-width: 520px) {
+      .brand { font-size: 21px; }
+      #subTEXT { display: none; }
+      .grid-container { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+      main.page { padding: 16px 12px 30px; }
     }
   </style>
-  <body background="images/background.png" style="margin: 0px; width: 100vw; height: 100vh; justify-content: center;">
-    <img id="menuIcon" class="menuButton" onclick="openOverlayMenu()" src="images/menu-icon.png" width="50" height="50" style="position: fixed; z-index: 1; bottom: 2%; left: 1%; display: block;">
+  <body>
+    <script>
+      // ---------- Theme color (saved in localStorage) ----------
+      const DEFAULT_ACCENT = "#3ddc97";
+      function hexToRgb(hex){
+        let h = hex.replace("#", "");
+        return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)];
+      }
+      function rgbToHue(r, g, b){
+        r /= 255; g /= 255; b /= 255;
+        let max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+        if (d === 0) return 0;
+        let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return (h * 60 + 360) % 360;
+      }
+      function applyAccent(hex){
+        if (!/^#[0-9a-fA-F]{6}$/.test(hex)) { hex = DEFAULT_ACCENT; }
+        let [r, g, b] = hexToRgb(hex);
+        let root = document.documentElement.style;
+        root.setProperty("--accent", hex);
+        root.setProperty("--accent-rgb", r + ", " + g + ", " + b);
+        // dark text on light colors, white text on dark colors
+        let luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        root.setProperty("--accent-ink", luminance > 0.55 ? "#0a0f0d" : "#ffffff");
+        // the background image is green (~150deg), so rotate it toward the chosen hue
+        root.setProperty("--bg-hue", (rgbToHue(r, g, b) - 150) + "deg");
+        let picker = document.getElementById("colorPicker");
+        if (picker) { picker.value = hex; }
+      }
+      function setAccent(hex){
+        localStorage.setItem("accentColor", hex);
+        applyAccent(hex);
+      }
+      function resetAccent(){
+        localStorage.removeItem("accentColor");
+        applyAccent(DEFAULT_ACCENT);
+      }
+      applyAccent(localStorage.getItem("accentColor") || DEFAULT_ACCENT);
+      document.addEventListener("DOMContentLoaded", function(){
+        applyAccent(localStorage.getItem("accentColor") || DEFAULT_ACCENT);
+      });
+    </script>
     <div id="Variables" style="display: none;">
       <input type="text" id="GAMEURL" value=""></input>
       <input type="text" id="GAMETYPE" value=""></input>
     </div>
-    <div id="OverlayBody" style="position: fixed; z-index: -1;">
-      <div id="OverlayBackground" class="keepAnim" onclick="closeOverlayMenu()" style="position: fixed; z-index: -1; bottom: 0; top: 0; left: 0; right: 0; width: 100%; height: 100%; background-color:black; opacity: 0;">
-        
+    <div id="OverlayBody">
+      <div id="OverlayBackground" class="keepAnim" onclick="closeOverlayMenu()"></div>
+      <div id="OverlayMainMenu" class="keepAnim">
+        <div class="menu-head">
+          <h2>Menu</h2>
+          <button class="icon-btn" onclick="closeOverlayMenu()" title="Close menu"><i class="fa fa-times"></i></button>
+        </div>
+        <p class="menu-hint">Tip: press <kbd>`</kbd> to toggle this menu, <kbd>F</kbd> for fullscreen.</p>
+        <div class="menu-section">
+          <h3>Site Color</h3>
+          <div class="theme-row">
+            <button class="theme-swatch" style="background:#3ddc97" onclick="setAccent('#3ddc97')" title="Mint"></button>
+            <button class="theme-swatch" style="background:#4da3ff" onclick="setAccent('#4da3ff')" title="Blue"></button>
+            <button class="theme-swatch" style="background:#a66bff" onclick="setAccent('#a66bff')" title="Purple"></button>
+            <button class="theme-swatch" style="background:#ff5fa2" onclick="setAccent('#ff5fa2')" title="Pink"></button>
+            <button class="theme-swatch" style="background:#ff8a3d" onclick="setAccent('#ff8a3d')" title="Orange"></button>
+            <button class="theme-swatch" style="background:#ffd166" onclick="setAccent('#ffd166')" title="Yellow"></button>
+          </div>
+          <button class="menu-btn" onclick="document.getElementById('colorPicker').click()"><i class="fa fa-paint-brush"></i>Pick Any Color...</button>
+          <button class="menu-btn" onclick="resetAccent()"><i class="fa fa-undo"></i>Reset To Default</button>
+        </div>
+        <div id="DaMainMenu"></div>
       </div>
-      <div id="OverlayMainMenu" class="keepAnim" style="position: fixed; z-index: -1; overflow-y: auto; top: 0; left: -500px; width: 35%; height: 100%; background-image: url('images/menu-background.png'); opacity: 0;">
-        <center>
-            <strong>
-              <p class="Fantasy" style="font-size: 32px;">Main Menu</p>
-            </strong>
-            <div id="DaMainMenu" class="Fantasy" style="width: 100%; height: 50%; top: 5%; left: 50%;">
-              
+    </div>
+    <header id="MainText">
+      <div class="header-inner">
+        <button id="menuIcon" class="icon-btn" onclick="openOverlayMenu()" title="Open menu (`)"><i class="fa fa-bars"></i></button>
+        <a class="brand" href="#" onclick="showMainBody(false)"><img src="images/favicon.png" alt=""><span>Dunkin's Games</span></a>
+        <p id="subTEXT"></p>
+        <div class="header-spacer"></div>
+        <span class="header-hint">Press <kbd>`</kbd> for menu</span>
+        <label class="icon-btn color-btn" title="Change site color">
+          <i class="fa fa-paint-brush"></i>
+          <input type="color" id="colorPicker" value="#3ddc97" oninput="setAccent(this.value)" onchange="setAccent(this.value)">
+        </label>
+      </div>
+    </header>
+    <main class="page">
+      <div id="MainBody" style="display: none;">
+        <div class="home-layout">
+          <section id="ChartBody" class="panel">
+            <h2 class="section-title"><i class="fa fa-gamepad"></i> All Games</h2>
+            <div id="DaChart" class="grid-container">
+
             </div>
-        </center>
-      </div>
-    </div>
-    <div id="MainText" class="Fantasy">
-      <center>
-        <strong>
-          <br><br>
-          <a style="font-size: 32px;" href="#" onclick="showMainBody(false)">Dunkin's Games</a>
-          <p id="subTEXT" style="font-size: 24px;"></p>
-        </strong>
-      </center>
-    </div>
-    <div id="MainBody" style="display: none;">
-      <center>
-        <div style="display: flex; justify-content: center;">
-          <div id="ChartBody">
-            <div style="border-color: black; border-width: 3.5px; border-style: solid; height: 650px; overflow-y: scroll;">
-              <div id="DaChart" class="grid-container">
-                
+          </section>
+          <aside id="MiscBody">
+            <div class="panel controls">
+              <div class="field">
+                <i class="fa fa-search"></i>
+                <input type="text" id="searchBox" placeholder="Search games..." onchange="makeList()" oninput="makeList()"></input>
+              </div>
+              <div class="field select">
+                <i class="fa fa-sort"></i>
+                <select id="listSort" size="1" onchange="makeList()">
+                  <option value="New-Old">Newest to Oldest</option>
+                  <option value="Old-New">Oldest to Newest</option>
+                  <option value="A-Z">A to Z</option>
+                  <option value="Z-A">Z to A</option>
+                </select>
+              </div>
+              <div class="field select">
+                <i class="fa fa-filter"></i>
+                <select id="listFilter" size="1" onchange="makeList()">
+                  <option value="None">All Games</option>
+                  <option value="SinglePlayer">Single Player</option>
+                  <option value="LocalMultiplayer">Local Multiplayer</option>
+                  <option value="OnlineMultiplayer">Online Multiplayer</option>
+                </select>
+              </div>
+              <div class="row">
+                <button id="surpriseMe" class="Button primary" onclick="surpriseMe(false);"><i class="fa fa-random"></i>Surprise Me</button>
               </div>
             </div>
-          </div>
-          <div id="MiscBody" style="padding: 18px; font-family: sans-serif;">
-              <input type="text" id="searchBox" placeholder="Search Game..." onchange="makeList()"></input>
-              <br>
-              <select id="listSort" size="1"  onchange="makeList()">
-                <option value="New-Old">Sort By: Newest To Oldest</option>
-                <option value="Old-New">Sort By: Oldest To Newest</option>
-                <option value="A-Z">Sort By: A To Z</option>
-                <option value="Z-A">Sort By: Z To A</option>
-              </select>
-              <br>
-              <select id="listFilter" size="1" onchange="makeList()">
-                <option value="None">Filter By: None</option>
-                <option value="SinglePlayer">Filter By: Single Player Games</option>
-                <option value="LocalMultiplayer">Filter By: Local Multiplayer Games</option>
-                <option value="OnlineMultiplayer">Filter By: Online Multiplayer Games</option>
-              </select>
-              <br><br>
-              <button id="surpriseMe" class="Button" onclick="surpriseMe(false);">Surprise Me!</button>
-              <br>
-              <button class="Button-Broken" onclick="clearFavs();"> Clear Favorites</button>
-              <br><br>
-              <strong>
-              <center><a style="color: black; font-size: 18px">Favorite Games</a></center>
-              </strong>
-              <br>
-              <div id="FavoritesBody" style="height: 425px; border-color: black; border-width: 3.55px; border-style: solid; overflow-y: scroll; column-gap: 15px; padding: 15px 15px;">
+            <div class="panel favorites">
+              <h2 class="section-title" style="justify-content: space-between;">
+                <span><i class="fa fa-star" style="color: #ffd166;"></i> Favorites</span>
+                <button class="Button-Broken" onclick="clearFavs();" style="font-size: 13px; padding: 6px 10px;" title="Clear favorites"><i class="fa fa-trash"></i>Clear</button>
+              </h2>
+              <div id="FavoritesBody">
 
               </div>
-          </div>
+            </div>
+          </aside>
         </div>
-      </center>
-    </div>
-    <div id="GameBody" style="display: none;">
-      <center>
+      </div>
+      <div id="GameBody" style="display: none;">
         <div id="GameWindow">
-          
+
         </div>
-      </center>
-    </div>
-    <div id="Footer">
-      <center>
-        <strong>
-          <a style="font-size: 12px;" href="https://github.com/realDunkin/dunkingames">Created and Maintained By realDunkin - I Don't Own Any Games Here - Want To Put Some Of These Games On Your Own Page?</a>
-          <br><br>
-          <button id="SuggestionButton" class="Button" onclick="discord_suggestion();" style="font-size: 15px;  display: block;">Suggest A Game</button>
-          <button id="BugButton" class="Button" onclick="discord_bug_report();" style="font-size: 15px;  display: none;">Report An Issue</button>
-        </strong>
-      </center>
-    </div>
+      </div>
+    </main>
+    <footer id="Footer">
+      <a href="https://github.com/realDunkin/dunkingames">Created and maintained by realDunkin &middot; I don't own any games here &middot; Want to put some of these games on your own page?</a>
+      <button id="SuggestionButton" class="Button" onclick="discord_suggestion();" style="display: block;"><i class="fa fa-lightbulb-o"></i>Suggest A Game</button>
+      <button id="BugButton" class="Button" onclick="discord_bug_report();" style="display: none;"><i class="fa fa-bug"></i>Report An Issue</button>
+    </footer>
     <script>
       function openOverlayMenu() {
         menuOpen = true
-        document.getElementById("OverlayBody").style.zIndex = "1";
+        document.getElementById("OverlayBody").style.zIndex = "100";
         document.getElementById("OverlayBackground").style.zIndex = "2";
         document.getElementById("OverlayMainMenu").style.zIndex = "3";
         document.getElementById("OverlayBackground").style.animationName = "openMenuBackground";
@@ -324,6 +804,10 @@
           document.getElementById("GAMETYPE").value = "";
           document.getElementById("GameWindow").innerHTML = "";
         }
+        // back on the home page, so remove the game from the URL
+        if(window.location.hash !== "" && window.location.hash !== "#"){
+          history.pushState(null, "", window.location.pathname + window.location.search);
+        }
         document.getElementById("MainText").scrollIntoView({ behavior: 'smooth'})
         makeList();
       }
@@ -341,19 +825,18 @@
         }
         
         document.getElementById("GAMEURL").value = urlString;
-        newURL = window.location.origin + "/dunkingames/"
-        window.location.href = newURL + "#" + urlString;
+        setHash(urlString);
         showGameBody();
+      }
+      // Puts the current game after the "#" in the URL (works on any domain/folder, not just /dunkingames/)
+      function setHash(urlString){
+        if(window.location.hash !== "#" + urlString){
+          window.location.hash = urlString;
+        }
       }
       function setURL(urlString){
         document.getElementById("GAMEURL").value = urlString;
-        curURL = window.location.href.replace("#", "");
-        newURL = window.location.origin + "/dunkingames/"
-        console.log(curURL + " === " + newURL);
-        if(curURL === newURL){
-          window.location.href = newURL + "#" + urlString;
-          console.log("yes");
-        }
+        setHash(urlString);
         showGameBody();
       }
       function clearList(){
@@ -379,7 +862,7 @@
           console.log(allFaves.length)
 
           if(allFaves.length <= 1){
-            toAppend += '<br><center><a style="color: red; font-size: 21px">No Games Favorited!</a></center>'
+            toAppend += '<div class="fav-empty"><i class="fa fa-star-o"></i>No games favorited yet.<br>Tap the star on a game to save it here.</div>'
           }
           else{
             for(let index2 in allFaves){
@@ -393,10 +876,10 @@
               if(actualData !== ""){
                 onClickk = "setURL('" + actualData.url + "')"
                 if(actualData.isWorking){
-                  toAppend += '<div style="justify-content: space-between; border-color: black; border-width: 5px; border-style: solid; display: flex; width: 250px; height: 100px; padding: 5px 5px; cursor:pointer;" class="grid-item" onclick="' + onClickk + '"><img src="images/thumbnails/' + actualData.url + '.png" width="100" height="100"><div style="-ms-transform: translateY(40%); transform: translateY(40%);"><a>' + actualData.name + '</a></div><a width="0" height="0"></a></div><br>'
+                  toAppend += '<div class="fav-item" onclick="' + onClickk + '"><img src="images/thumbnails/' + actualData.url + '.png" alt=""><span>' + actualData.name + '</span></div>'
                 }
                 else{
-                  toAppend += '<div style="justify-content: space-between; border-color: black; border-width: 5px; border-style: solid; display: flex; width: 250px; height: 100px; padding: 5px 5px; cursor:not-allowed;" class="grid-item-broken"><img src="images/thumbnails/' + actualData.url + '.png" width="100" height="100"><div style="-ms-transform: translateY(40%); transform: translateY(40%);"><a>' + actualData.name + '</a></div><a width="0" height="0"></a></div><br>'
+                  toAppend += '<div class="fav-item broken" title="Currently not working"><img src="images/thumbnails/' + actualData.url + '.png" alt=""><span><del>' + actualData.name + '</del></span></div>'
                 }
               }
             }
@@ -578,19 +1061,19 @@
       function makeMenuList() {
         let initData = JSON.parse(JSON.stringify(gameData));
         initData.games.sort(sortByAZ);
-        let parsestring = '<div id="MenuPart-Main"><strong><p style="font-size: 26px;">---- Main ----</p></strong><button style="font-size: 18px;" class="Button" onclick="showMainBody(true);">Home</button><br><br><button style="font-size: 18px;" class="Button" onclick="surpriseMe(true);">Random Game</button><br><br><button class="Button" onclick="discord_suggestion();" style="font-size: 18px;">Suggest A Game</button></div>';
-        let parsestring1 = '<div id="MenuPart-ActiveGame" style="display: none;"><strong><p style="font-size: 26px;">---- Game Options ----</p></strong><button class="Button" onclick="discord_bug_report();" style="font-size: 18px;">Report An Issue</button><br><br><button class="Button" onclick="openFullscreen(true);" style="font-size: 18px;">Fullscreen</button><br<br></div>'
-        let parsestring2 = '<div id="MenuPart-AllGames"><strong><p style="font-size: 26px;">---- All Games ----</p></strong>'
+        let parsestring = '<div id="MenuPart-Main" class="menu-section"><h3>Main</h3><button class="menu-btn" onclick="showMainBody(true);"><i class="fa fa-home"></i>Home</button><button class="menu-btn" onclick="surpriseMe(true);"><i class="fa fa-random"></i>Random Game</button><button class="menu-btn" onclick="discord_suggestion();"><i class="fa fa-lightbulb-o"></i>Suggest A Game</button></div>';
+        let parsestring1 = '<div id="MenuPart-ActiveGame" class="menu-section" style="display: none;"><h3>Game Options</h3><button class="menu-btn" onclick="openFullscreen(true);"><i class="fa fa-expand"></i>Fullscreen</button><button class="menu-btn" onclick="discord_bug_report();"><i class="fa fa-bug"></i>Report An Issue</button></div>'
+        let parsestring2 = '<div id="MenuPart-AllGames" class="menu-section"><h3>All Games</h3>'
         for (let index in initData.games) {
             daUrl = "switchGameMenu('" + initData.games[index].url + "')";
             if(initData.games[index].isWorking){
-              parsestring2 += '<button style="font-size: 18px;" class="Button" onclick="' + daUrl + '">' + initData.games[index].name + '</button><br><br>';
+              parsestring2 += '<button class="menu-btn" onclick="' + daUrl + '">' + initData.games[index].name + '</button>';
             }
             else{
-              parsestring2 += '<button style="font-size: 18px;" class="Button-Broken"><del>' + initData.games[index].name + '</del></button><br><br>';
+              parsestring2 += '<button class="menu-btn broken" title="Currently not working"><del>' + initData.games[index].name + '</del></button>';
             }
         }
-        parsestring2 += '<br><br></div>'
+        parsestring2 += '</div>'
 
         document.getElementById("DaMainMenu").insertAdjacentHTML('beforeend', parsestring);
         document.getElementById("DaMainMenu").insertAdjacentHTML('beforeend', parsestring1);
@@ -627,12 +1110,15 @@
             imgUrl = copyData.games[index].name + " Thumbnail";
             parsestring = "";
             if(copyData.games[index].isWorking){
-              parsestring = "<div style='border-color: black; border-width: 5px; border-style: solid; cursor:pointer;' class='grid-item' onclick='" + daUrl + "'><img src='images/thumbnails/" + copyData.games[index].url + ".png' width='100' height='100' style='padding: 15px;'><a>" + copyData.games[index].name + "</a></div>";
+              parsestring = "<div class='game-card' onclick='" + daUrl + "'><img src='images/thumbnails/" + copyData.games[index].url + ".png' alt='' loading='lazy'><div class='game-name'>" + copyData.games[index].name + "</div></div>";
             }
             else{
-              parsestring = "<div style='border-color: black; border-width: 5px; border-style: solid; cursor:not-allowed;' class='grid-item-broken'><img src='images/thumbnails/" + copyData.games[index].url + ".png' width='100' height='100' style='padding: 15px;'><del>" + copyData.games[index].name + "</del></div>";  
+              parsestring = "<div class='game-card broken' title='Currently not working'><span class='badge'>Fixing</span><img src='images/thumbnails/" + copyData.games[index].url + ".png' alt='' loading='lazy'><div class='game-name'><del>" + copyData.games[index].name + "</del></div></div>";
             }
             document.getElementById("DaChart").insertAdjacentHTML('beforeend', parsestring);
+        }
+        if(document.getElementById("DaChart").innerHTML === ""){
+          document.getElementById("DaChart").innerHTML = "<div class='empty-state'><i class='fa fa-search'></i>No games match your search.</div>";
         }
       }
       function fullscreenchanged(event) {
@@ -641,9 +1127,12 @@
         }
         else {
           console.log("Leaving Fullscreen Somewhere")
+          // only touch the URL if it has "#fullscreen" in it; re-assigning a URL with no "#"
+          // reloads the page, which used to kick players back to the main menu
           url = window.location.href;
-          url = url.replace("#fullscreen", "");
-          window.location.href = url;
+          if(url.includes("#fullscreen")){
+            history.replaceState(null, "", url.replace("#fullscreen", ""));
+          }
         }
       }
       function openFullscreen(fromMenu) {
@@ -693,7 +1182,7 @@
           let tempwidth = 500;
           let tempDesc = "Description for " + name + " was not specified."
           let tagstring = ""
-          let fullscreenstring = "<img src='images/fullscreen-icon.png' width='35' height='35' style='padding: 15px 20px; cursor:pointer;' onclick='openFullscreen(false);' class='fullscreenButton'>"
+          let fullscreenstring = "<button class='icon-btn' onclick='openFullscreen(false);' title='Fullscreen (F)'><i class='fa fa-expand'></i></button>"
           if(gameData.games[index].isWorking){
             switch (gameData.games[index].data.gameType){
               case "flash":
@@ -715,16 +1204,16 @@
           }
           else{
             fullscreenstring = ""
-            parsestring = '<img id="GameElement" src="images/fixing.png" alt="Look At Him Go!" width="500" height="350"><br><br><a style="color: white; font-size: 32px;">Sorry, ' + name + ' is not Working Currently...</a>';
+            parsestring = '<img id="GameElement" src="images/fixing.png" alt="Look At Him Go!" width="500" height="350"><div class="broken-msg">Sorry, ' + name + ' is not working currently...</div>';
           }
           for (let i = 0; i < gameData.games[index].tags.length; i++) {
             console.log("Got Tag Named: " + gameData.games[index].tags[i]);
             functext = 'viewFilter("' + gameData.games[index].tags[i] + '")'
-            tagstring += "<button style='font-size: 12px;' onclick='" + functext + "';'>" + gameData.games[index].tags[i] +"</button>";
+            tagstring += "<button class='tag' onclick='" + functext + "'>" + gameData.games[index].tags[i].replace(/([a-z])([A-Z])/g, "$1 $2") +"</button>";
           }
           funcFav = 'pressFavorite("' + url + '")'
-          titlestring = "<div style='border-color: black; border-width: 5px; border-style: solid; background-color: lightgray; font-size: 24px; width:" + tempwidth + "px; height:fit-content; display: flex; justify-content: space-between;'><strong style='padding: 15px 15px'><a style='text-wrap: wrap;'>" + name + "</a></strong><div style='display: flex;'><img src='' width='35' height='35' style='padding: 15px 20px; cursor:pointer;' onclick='" + funcFav + ";' class='fullscreenButton' id='FavoriteGameButton'>" + fullscreenstring + "</div></div>";
-          descstring = "<br><br><div style='border-color: black; border-width: 5px; border-style: solid; background-color: darkgray; width:" + tempwidth + "px; height:fit-content;'><strong><br><a style='font-size: 20px;'>Description</a></strong><br><br><a style='text-wrap: wrap;'>" + tempDesc + "</a><br><br><strong><br><a style='font-size: 20px;'>Tags</a></strong><br><br><div>" + tagstring + "</div></div>"
+          titlestring = "<div class='game-bar' style='width:" + tempwidth + "px;'><h1>" + name + "</h1><div class='actions'><button class='icon-btn' onclick='" + funcFav + ";' title='Favorite'><img src='' alt='Favorite' id='FavoriteGameButton'></button>" + fullscreenstring + "</div></div>";
+          descstring = "<div class='game-info' style='width:" + tempwidth + "px;'><h2>Description</h2><p>" + tempDesc + "</p><h2>Tags</h2><div class='tags'>" + tagstring + "</div></div>"
           
           document.getElementById("GameWindow").insertAdjacentHTML('beforeend', parsestring);
           document.getElementById("GameWindow").insertAdjacentHTML('beforeend', titlestring);
@@ -747,7 +1236,7 @@
       var gameData = {};
       let menuOpen = false;
       
-      fetch("gameData.json").then(response => response.json()).then(data => {
+      fetch("gameData.json", { cache: "no-cache" }).then(response => response.json()).then(data => {
         gameData = data;
         makeMenuList();
         refreshFavs();
@@ -773,7 +1262,24 @@
           showMainBody(false);
         }
         document.addEventListener("fullscreenchange", fullscreenchanged);
-      }) 
+        // back/forward buttons or editing the "#" by hand loads the matching game (or home)
+        window.addEventListener("hashchange", function(){
+          let hashGame = window.location.hash.replace("#", "").replace("fullscreen", "").replace("#", "");
+          if(hashGame === ""){
+            if(document.getElementById("GAMEURL").value !== ""){
+              showMainBody(false);
+            }
+          }
+          else if(hashGame !== document.getElementById("GAMEURL").value){
+            switchGameMenu(hashGame);
+          }
+        });
+        window.addEventListener("popstate", function(){
+          if(window.location.hash === "" && document.getElementById("GAMEURL").value !== ""){
+            showMainBody(false);
+          }
+        });
+      })
       document.addEventListener("keydown", 
       function (event) {
         sBoxer = document.getElementById("searchBox");
