@@ -569,6 +569,23 @@
         applyAccent(DEFAULT_ACCENT);
       }
       applyAccent(localStorage.getItem("accentColor") || DEFAULT_ACCENT);
+
+      // Some games ship their own offline service worker. Those serve files without the
+      // COOP/COEP headers coi-serviceworker.js sets up, so the browser blocks the game on
+      // repeat visits. Remove any service worker registered inside /games/, except
+      // coi-serviceworker copies (those add the headers instead of stripping them).
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(regs){
+          regs.forEach(function(reg){
+            let worker = reg.active || reg.waiting || reg.installing;
+            let script = worker ? worker.scriptURL : "";
+            if (new URL(reg.scope).pathname.indexOf("/games/") !== -1 && script.indexOf("coi-serviceworker") === -1) {
+              reg.unregister();
+              console.log("Removed game service worker: " + reg.scope);
+            }
+          });
+        }).catch(function(){});
+      }
       document.addEventListener("DOMContentLoaded", function(){
         applyAccent(localStorage.getItem("accentColor") || DEFAULT_ACCENT);
       });

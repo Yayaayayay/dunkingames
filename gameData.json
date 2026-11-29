@@ -1371,6 +1371,62 @@
       "tags": ["SinglePlayer"],
       "isWorking": true,
       "description": "Block Blast challenges you to achieve the highest score possible by clearing the rows and columns. The game ends when you can no longer place any new blocks. With every move, the pressure builds. The further you go, the more intense and satisfying the challenge becomes."
+    },
+    {
+      "id": 100,
+      "data": {
+        "width": 800,
+        "height": 600,
+        "gameFile": "",
+        "gameType": "html5"
+      },
+      "name": "Miner Cave",
+      "url": "mine-cave",
+      "tags": ["SinglePlayer"],
+      "isWorking": true,
+      "description": "Lay down rails to guide your minecart through the cave. Connect a path that picks up the right tools, breaks the rocks blocking the way and collects every gem, then press play and watch your track do the work. Later levels add frogs, lily pads and trickier puzzles."
+    },
+    {
+      "id": 101,
+      "data": {
+        "width": 800,
+        "height": 600,
+        "gameFile": "",
+        "gameType": "html5"
+      },
+      "name": "Tiny Fishing",
+      "url": "tiny-fishing",
+      "tags": ["SinglePlayer"],
+      "isWorking": true,
+      "description": "Drop your line, dodge fish on the way down, then hook as many as you can on the way back up. Sell your catch to upgrade how deep your line goes, how many fish you can carry and how much you earn while you're away."
+    },
+    {
+      "id": 102,
+      "data": {
+        "width": 960,
+        "height": 540,
+        "gameFile": "",
+        "gameType": "html5"
+      },
+      "name": "Slice Master",
+      "url": "slice-master",
+      "tags": ["SinglePlayer"],
+      "isWorking": true,
+      "description": "Tap to make your knife flip and jump forward, slicing through everything in its path. Time your jumps to land safely on the blocks and reach the finish for a bonus. Spend your earnings on new knives."
+    },
+    {
+      "id": 103,
+      "data": {
+        "width": 800,
+        "height": 600,
+        "gameFile": "",
+        "gameType": "html5"
+      },
+      "name": "Archery World Tour",
+      "url": "archery-world-tour",
+      "tags": ["SinglePlayer"],
+      "isWorking": false,
+      "description": "Travel the world as an archer, adjusting for distance and wind to hit the bullseye in each stage."
     }
   ],
   "webhooks": [

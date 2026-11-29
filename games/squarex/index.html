@@ -40,8 +40,13 @@
     </div>
     <script>
         window.addEventListener("load", function () {
+            // Offline service worker disabled: it served files without the COOP/COEP
+            // headers the main site needs, so the browser blocked the game on repeat visits.
             if ("serviceWorker" in navigator) {
-                navigator.serviceWorker.register("ServiceWorker.js");
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                    var myScope = new URL("./", location.href).href;
+                    regs.forEach(function (reg) { if (reg.scope === myScope) reg.unregister(); });
+                }).catch(function () {});
             }
         });
 

@@ -119,18 +119,14 @@
 			if (!navigator.serviceWorker)
 				return;		// no SW support, ignore call
 			
-			try {
-				navigator.serviceWorker.register("sw.js", { scope: "./" })
-				.then(function (reg)
-				{
-					console.log("Registered service worker on " + reg.scope);
-				})
-				.catch(OnRegisterSWError);
-			}
-			catch (e)
+			// Offline service worker disabled: it served files without the COOP/COEP
+			// headers the main site needs, so the browser blocked the game on repeat visits.
+			// Remove any copy a visitor already has instead of registering a new one.
+			navigator.serviceWorker.getRegistrations().then(function (regs)
 			{
-				OnRegisterSWError(e);
-			}
+				var myScope = new URL("./", location.href).href;
+				regs.forEach(function (reg) { if (reg.scope === myScope) reg.unregister(); });
+			}).catch(function () {});
 		};
     </script>
 	<!-- Google tag (gtag.js) -->

@@ -176,8 +176,10 @@ function dg_hide_loading_pls() {
 		}
 	}
     
+    // The splash wrapper isn't always created; removing a missing element used to throw
+    // here, which aborted the engine's "start" event and left the game on a black screen.
     var splash = document.getElementById('application-splash-wrapper');
-    splash.parentElement.removeChild(splash);
+    if (splash && splash.parentElement) splash.parentElement.removeChild(splash);
 }
 
 pc.script.createLoadingScreen(function (app) {
