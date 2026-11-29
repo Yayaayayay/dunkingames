@@ -24,7 +24,6 @@
       --accent: #3ddc97;
       --accent-rgb: 61, 220, 151;
       --accent-ink: #062016;
-      --bg-hue: 0deg;
       --danger: #ff6b7a;
       --radius: 14px;
       --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -42,15 +41,17 @@
       display: flex;
       flex-direction: column;
     }
-    /* Background image lives on its own layer so it can be hue-shifted to match the chosen color */
+    /* The background image is grayscale; a "color" blend paints it with the chosen accent
+       color while keeping the image's light and dark detail. */
     body::before {
       content: "";
       position: fixed;
       inset: 0;
       z-index: -2;
-      background-image: url("images/background.png");
-      background-size: 1024px;
-      filter: hue-rotate(var(--bg-hue));
+      background-color: var(--accent);
+      background-image: linear-gradient(var(--accent), var(--accent)), url("images/background.png");
+      background-size: auto, 1024px;
+      background-blend-mode: color, normal;
     }
     body::after {
       content: "";
@@ -539,13 +540,6 @@
         let h = hex.replace("#", "");
         return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)];
       }
-      function rgbToHue(r, g, b){
-        r /= 255; g /= 255; b /= 255;
-        let max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-        if (d === 0) return 0;
-        let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-        return (h * 60 + 360) % 360;
-      }
       function applyAccent(hex){
         if (!/^#[0-9a-fA-F]{6}$/.test(hex)) { hex = DEFAULT_ACCENT; }
         let [r, g, b] = hexToRgb(hex);
@@ -555,8 +549,6 @@
         // dark text on light colors, white text on dark colors
         let luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
         root.setProperty("--accent-ink", luminance > 0.55 ? "#0a0f0d" : "#ffffff");
-        // the background image is green (~150deg), so rotate it toward the chosen hue
-        root.setProperty("--bg-hue", (rgbToHue(r, g, b) - 150) + "deg");
         let picker = document.getElementById("colorPicker");
         if (picker) { picker.value = hex; }
       }
@@ -614,6 +606,13 @@
           </div>
           <button class="menu-btn" onclick="document.getElementById('colorPicker').click()"><i class="fa fa-paint-brush"></i>Pick Any Color...</button>
           <button class="menu-btn" onclick="resetAccent()"><i class="fa fa-undo"></i>Reset To Default</button>
+        </div>
+        <div class="menu-section">
+          <h3>Your Data</h3>
+          <button class="menu-btn" onclick="exportSiteData()"><i class="fa fa-download"></i>Export Data</button>
+          <button class="menu-btn" onclick="document.getElementById('importFile').click()"><i class="fa fa-upload"></i>Import Data</button>
+          <input type="file" id="importFile" accept=".json,application/json" style="display: none;" onchange="importSiteData(this.files[0]); this.value='';">
+          <p class="menu-hint" id="dataStatus" style="margin: 6px 12px 0;">Saves every game's progress, your favorites and settings to a file.</p>
         </div>
         <div id="DaMainMenu"></div>
       </div>
@@ -692,6 +691,234 @@
       <button id="BugButton" class="Button" onclick="discord_bug_report();" style="display: none;"><i class="fa fa-bug"></i>Report An Issue</button>
     </footer>
     <script>
+      // ---------- Export / import all site data ----------
+      // Every game runs on this site's origin, so their saves live in the same
+      // localStorage and IndexedDB as the site's own settings and favorites.
+      // Export writes all of it to a JSON file; import puts it back.
+
+      // IndexedDB databases that only cache downloaded game files (can be hundreds of MB).
+      const SKIP_DATABASES = ["UnityCache", "CachedXMLHttpRequest", "/idbfs-test"];
+      const BACKUP_FORMAT = "dunkins-games-backup";
+
+      function setDataStatus(text) {
+        let el = document.getElementById("dataStatus");
+        if (el) { el.textContent = text; }
+      }
+
+      function bytesToBase64(bytes) {
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(binary);
+      }
+      function base64ToBytes(b64) {
+        let binary = atob(b64);
+        let bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) { bytes[i] = binary.charCodeAt(i); }
+        return bytes;
+      }
+
+      // Turn IndexedDB values (which can hold binary data, dates and blobs) into plain JSON.
+      async function encodeValue(v) {
+        if (v === null || typeof v !== "object") { return v; }
+        if (v instanceof Date) { return { __t: "date", v: v.getTime() }; }
+        if (v instanceof Blob) {
+          return { __t: "blob", type: v.type, d: bytesToBase64(new Uint8Array(await v.arrayBuffer())) };
+        }
+        if (v instanceof ArrayBuffer) { return { __t: "ab", d: bytesToBase64(new Uint8Array(v)) }; }
+        if (ArrayBuffer.isView(v)) {
+          let bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+          return { __t: "view", type: v.constructor.name, d: bytesToBase64(bytes) };
+        }
+        if (Array.isArray(v)) {
+          let arr = [];
+          for (let item of v) { arr.push(await encodeValue(item)); }
+          return arr;
+        }
+        let obj = {};
+        for (let k of Object.keys(v)) { obj[k] = await encodeValue(v[k]); }
+        if ("__t" in v) { return { __t: "obj", v: obj }; }   // keep a real "__t" key from being misread
+        return obj;
+      }
+      function decodeValue(v) {
+        if (v === null || typeof v !== "object") { return v; }
+        if (Array.isArray(v)) { return v.map(decodeValue); }
+        switch (v.__t) {
+          case "date": return new Date(v.v);
+          case "blob": return new Blob([base64ToBytes(v.d)], { type: v.type });
+          case "ab": return base64ToBytes(v.d).buffer;
+          case "view": {
+            let bytes = base64ToBytes(v.d);
+            let Ctor = window[v.type];
+            if (typeof Ctor !== "function" || Ctor === DataView) {
+              return v.type === "DataView" ? new DataView(bytes.buffer) : bytes;
+            }
+            return new Ctor(bytes.buffer, 0, bytes.byteLength / (Ctor.BYTES_PER_ELEMENT || 1));
+          }
+          case "obj": {
+            let out = {};
+            for (let k of Object.keys(v.v)) { out[k] = decodeValue(v.v[k]); }
+            return out;
+          }
+        }
+        let out = {};
+        for (let k of Object.keys(v)) { out[k] = decodeValue(v[k]); }
+        return out;
+      }
+
+      function idbRequest(req) {
+        return new Promise((resolve, reject) => {
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function exportDatabase(name) {
+        let db = await idbRequest(indexedDB.open(name));
+        let result = { name: name, version: db.version, stores: [] };
+        try {
+          for (let storeName of db.objectStoreNames) {
+            let store = db.transaction(storeName, "readonly").objectStore(storeName);
+            let indexes = [];
+            for (let indexName of store.indexNames) {
+              let idx = store.index(indexName);
+              indexes.push({ name: idx.name, keyPath: idx.keyPath, unique: idx.unique, multiEntry: idx.multiEntry });
+            }
+            // Read keys and values together with a cursor (works for in-line and out-of-line keys).
+            let records = await new Promise((resolve, reject) => {
+              let rows = [];
+              let req = store.openCursor();
+              req.onsuccess = () => {
+                let cursor = req.result;
+                if (cursor) { rows.push([cursor.primaryKey, cursor.value]); cursor.continue(); }
+                else { resolve(rows); }
+              };
+              req.onerror = () => reject(req.error);
+            });
+            let encoded = [];
+            for (let [key, value] of records) { encoded.push([await encodeValue(key), await encodeValue(value)]); }
+            result.stores.push({
+              name: storeName, keyPath: store.keyPath, autoIncrement: store.autoIncrement,
+              indexes: indexes, records: encoded
+            });
+          }
+        } finally {
+          db.close();
+        }
+        return result;
+      }
+
+      async function importDatabase(dump) {
+        await idbRequest(indexedDB.deleteDatabase(dump.name)).catch(() => {});
+        let openReq = indexedDB.open(dump.name, dump.version || 1);
+        openReq.onupgradeneeded = () => {
+          let db = openReq.result;
+          for (let s of dump.stores) {
+            let options = { autoIncrement: !!s.autoIncrement };
+            if (s.keyPath !== null && s.keyPath !== undefined) { options.keyPath = s.keyPath; }
+            let store = db.createObjectStore(s.name, options);
+            for (let idx of s.indexes || []) {
+              store.createIndex(idx.name, idx.keyPath, { unique: idx.unique, multiEntry: idx.multiEntry });
+            }
+          }
+        };
+        let db = await idbRequest(openReq);
+        try {
+          for (let s of dump.stores) {
+            if (!s.records.length) { continue; }
+            let tx = db.transaction(s.name, "readwrite");
+            let store = tx.objectStore(s.name);
+            let inlineKeys = s.keyPath !== null && s.keyPath !== undefined;
+            for (let [key, value] of s.records) {
+              if (inlineKeys) { store.put(decodeValue(value)); }
+              else { store.put(decodeValue(value), decodeValue(key)); }
+            }
+            await new Promise((resolve, reject) => {
+              tx.oncomplete = resolve;
+              tx.onerror = () => reject(tx.error);
+              tx.onabort = () => reject(tx.error);
+            });
+          }
+        } finally {
+          db.close();
+        }
+      }
+
+      async function exportSiteData() {
+        try {
+          setDataStatus("Exporting...");
+          let local = {};
+          for (let i = 0; i < localStorage.length; i++) {
+            let key = localStorage.key(i);
+            local[key] = localStorage.getItem(key);
+          }
+          let databases = [];
+          let skipped = [];
+          if (indexedDB.databases) {
+            for (let info of await indexedDB.databases()) {
+              if (!info.name || SKIP_DATABASES.indexOf(info.name) !== -1) { continue; }
+              try { databases.push(await exportDatabase(info.name)); }
+              catch (e) { skipped.push(info.name); console.warn("Could not export database " + info.name, e); }
+            }
+          }
+          let backup = {
+            format: BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(),
+            site: location.origin + location.pathname, localStorage: local, indexedDB: databases
+          };
+          let blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
+          let link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = "dunkins-games-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+          let size = (blob.size / 1024 / 1024).toFixed(1);
+          setDataStatus("Exported " + Object.keys(local).length + " saved items and " + databases.length +
+            " game databases (" + size + " MB)." + (skipped.length ? " Skipped: " + skipped.join(", ") : ""));
+        } catch (e) {
+          console.error(e);
+          setDataStatus("Export failed: " + e.message);
+        }
+      }
+
+      async function importSiteData(file) {
+        if (!file) { return; }
+        let backup;
+        try {
+          backup = JSON.parse(await file.text());
+        } catch (e) {
+          setDataStatus("That file isn't a valid backup.");
+          return;
+        }
+        if (!backup || backup.format !== BACKUP_FORMAT || typeof backup.localStorage !== "object") {
+          setDataStatus("That file isn't a Dunkin's Games backup.");
+          return;
+        }
+        let when = backup.exportedAt ? new Date(backup.exportedAt).toLocaleString() : "an unknown date";
+        if (!confirm("Replace your current saves, favorites and settings with the backup from " + when + "?\n\nThis can't be undone.")) {
+          return;
+        }
+        try {
+          setDataStatus("Importing...");
+          // Close any running game first so it can't hold its database open or overwrite the import.
+          if (document.getElementById("GAMEURL").value !== "") { showMainBody(false); }
+          localStorage.clear();
+          for (let key of Object.keys(backup.localStorage)) { localStorage.setItem(key, backup.localStorage[key]); }
+          let failed = [];
+          for (let dump of backup.indexedDB || []) {
+            try { await importDatabase(dump); }
+            catch (e) { failed.push(dump.name); console.warn("Could not import database " + dump.name, e); }
+          }
+          setDataStatus(failed.length ? "Imported, except: " + failed.join(", ") + ". Reloading..." : "Imported! Reloading...");
+          setTimeout(() => location.reload(), failed.length ? 2500 : 800);
+        } catch (e) {
+          console.error(e);
+          setDataStatus("Import failed: " + e.message);
+        }
+      }
+
       function openOverlayMenu() {
         menuOpen = true
         document.getElementById("OverlayBody").style.zIndex = "100";

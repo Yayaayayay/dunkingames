@@ -21,8 +21,49 @@ if (typeof window === 'undefined') {
         }
     });
 
+    // ---- Dunkin's Games: ad and tracker blocking ----
+    // Every page on the site (including games inside iframes and Flash games running
+    // in Ruffle) loads through this service worker, so ad servers are blocked here in
+    // one place. Blocked requests fail like they would with an ad blocker installed,
+    // which games are built to handle.
+    const BLOCKED_HOSTS = [
+        // Google ads
+        "googlesyndication.com", "doubleclick.net", "googleadservices.com", "googletagservices.com",
+        "adtrafficquality.google", "imasdk.googleapis.com",
+        // GameDistribution / Azerion / ad auctions
+        // (cdn.fbrq.io is NOT blocked: Azerion games need its splash/config files to start.)
+        "gamedistribution.com", "azerioncircle.com", "improvedigital.com", "gamemonkey.org",
+        "intergi.com", "intergient.com", "truex.com", "prebid.org",
+        // Other ad networks
+        "cpmstar.com", "fliplineads.com", "adinplay.com", "gamemonetize.com", "applixir.com",
+        "yandex.ru", "an.yandex.ru", "mc.yandex.ru",
+        // Analytics / tracking
+        "google-analytics.com", "analytics.google.com", "googletagmanager.com",
+        "getclicky.com", "gameanalytics.com", "bugsnag.com", "playtomic.com", "mochibot.com",
+        "cdp.cloud.unity3d.com", "config.uca.cloud.unity3d.com", "analytics.unity3d.com",
+        "mz.internal.unity3d.com", "t.id.net", "literate-manatee.pikapod.net",
+    ];
+    const BLOCKED_URL_PARTS = [
+        "coolmathgames.com/sites/default/files/cmg-ads.js",   // Coolmath ad loader
+        "yastatic.net/partner-code-bundles",                    // Yandex ad code
+        "yastatic.net/safeframe-bundles",
+        "agi.armorgames.com/assets/agi",                        // Armor Games ad/API module
+    ];
+    function isBlockedAd(url) {
+        let u;
+        try { u = new URL(url); } catch (e) { return false; }
+        const host = u.hostname;
+        if (BLOCKED_HOSTS.some((h) => host === h || host.endsWith("." + h))) return true;
+        const hostAndPath = host + u.pathname;
+        return BLOCKED_URL_PARTS.some((p) => hostAndPath.indexOf(p) !== -1);
+    }
+
     self.addEventListener("fetch", function (event) {
         const r = event.request;
+        if (isBlockedAd(r.url)) {
+            event.respondWith(Response.error());
+            return;
+        }
         if (r.cache === "only-if-cached" && r.mode !== "same-origin") {
             return;
         }

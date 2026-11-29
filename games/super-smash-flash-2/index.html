@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Super Smash Flash 2</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    #player { width: 100%; height: 100%; }
+    #player ruffle-player, #player ruffle-object, #player ruffle-embed { width: 100%; height: 100%; display: block; }
+  </style>
+  <script>
+    // All of the game's data files (DAT0-DAT377.ssf, copied from McLeod Gaming's CDN)
+    // are stored in ./data. Off its own website the game already asks for
+    // "data/DAT###.ssf" next to the SWF; this rule also sends any request for the
+    // CDN address to the local copies, so the game never depends on the CDN.
+    var dataFolder = new URL("data/", location.href).href;
+    window.RufflePlayer = window.RufflePlayer || {};
+    window.RufflePlayer.config = {
+      urlRewriteRules: [
+        [/^https?:\/\/cdn\.(?:supersmashflash|mcleodgaming)\.com\/ssf2\/[^/]+\/data\/(DAT\d+\.ssf)$/, dataFolder + "$1"]
+      ],
+      // Starting a match decrypts a lot of data in one go; Ruffle's default 15s script
+      // limit cuts it off ("A script in this movie has taken too long"), so allow longer.
+      maxExecutionDuration: 220,
+      autoplay: "on",
+      unmuteOverlay: "hidden",
+      splashScreen: false,
+      letterbox: "on",
+      // The news ticker and online servers aren't available here; don't show warnings for them.
+      warnOnUnsupportedContent: false,
+      showSwfDownload: false
+    };
+  </script>
+  <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
+</head>
+<body>
+  <div id="player"></div>
+  <script>
+    window.addEventListener("load", function () {
+      var ruffle = window.RufflePlayer.newest();
+      var player = ruffle.createPlayer();
+      document.getElementById("player").appendChild(player);
+      player.load({ url: "SSF2.swf", allowScriptAccess: false });
+    });
+  </script>
+</body>
+</html>

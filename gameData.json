@@ -1425,8 +1425,22 @@
       "name": "Archery World Tour",
       "url": "archery-world-tour",
       "tags": ["SinglePlayer"],
-      "isWorking": false,
-      "description": "Travel the world as an archer, adjusting for distance and wind to hit the bullseye in each stage."
+      "isWorking": true,
+      "description": "Travel the world as an archer across 50 levels on the tour map. Read the wind, judge the distance and draw your bow to hit the bullseye, pop balloons and beat the score targets with a limited quiver of arrows."
+    },
+    {
+      "id": 104,
+      "data": {
+        "width": 800,
+        "height": 450,
+        "gameFile": "",
+        "gameType": "html5"
+      },
+      "name": "Super Smash Flash 2",
+      "url": "super-smash-flash-2",
+      "tags": ["SinglePlayer", "LocalMultiplayer"],
+      "isWorking": true,
+      "description": "A fan-made platform fighter with a huge roster of characters from Nintendo and other series. Pick your fighter and stage, then knock your opponents off the screen against the CPU or with friends on the same keyboard. Loading a match can take a moment the first time. Online play is not available here."
     }
   ],
   "webhooks": [
